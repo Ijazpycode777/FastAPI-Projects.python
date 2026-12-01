@@ -118,15 +118,6 @@ export function LoginPage() {
               {submitting ? "Signing in…" : "Sign in"}
             </button>
           </form>
-
-          <div className="mt-8 rounded-xl border border-slate-border bg-white p-4 shadow-soft">
-            <p className="text-xs font-semibold text-ink mb-2">Demo accounts</p>
-            <ul className="text-xs text-slate-muted space-y-1">
-              <li><span className="text-ink font-medium">Admin</span> · admin@smartcampus.edu / ChangeMe!2025</li>
-              <li><span className="text-ink font-medium">Teacher</span> · teacher.sarah@smartcampus.edu / Teacher!2025</li>
-              <li><span className="text-ink font-medium">Student</span> · student.ali@smartcampus.edu / Student!2025</li>
-            </ul>
-          </div>
         </div>
       </div>
     </div>
