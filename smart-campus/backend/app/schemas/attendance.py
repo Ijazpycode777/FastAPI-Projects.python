@@ -32,6 +32,9 @@ class AttendanceOut(ORMBase):
     student_id: str
     timetable_entry_id: str
     subject_id: str
+    # Resolved on read (joined from Subject) so the UI shows a subject name
+    # instead of a raw subject_id UUID.
+    subject_name: str | None = None
     teacher_id: str
     class_id: str
     section_id: str | None = None

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -26,6 +26,17 @@ export function ChangePasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
+
+  // This page is the forced-reset target only (an admin flagged the account
+  // must_reset_password). Voluntary password changes are admin-managed: an
+  // admin uses the key-icon modal in the Topbar, and teacher/student passwords
+  // are set via the "Account password" field on the edit form. Anyone reaching
+  // this route without a pending reset is sent back to their dashboard.
+  if (!profile?.user.must_reset_password) {
+    const role = profile?.user.role;
+    const home = role === "admin" ? "/admin" : role === "teacher" ? "/teacher" : "/student";
+    return <Navigate to={home} replace />;
+  }
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),

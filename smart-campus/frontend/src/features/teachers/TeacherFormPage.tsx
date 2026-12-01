@@ -6,6 +6,7 @@ import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, Card, CardHeader, Skeleton, ErrorState } from "@/components/common";
 import { Field, TextInput, Select } from "@/components/forms";
+import { Eye, EyeOff } from "lucide-react";
 import { http, ApiError } from "@/lib/api";
 import { useDepartments } from "@/features/academicQueries";
 import { useToast } from "@/hooks/useToast";
@@ -47,6 +48,7 @@ export function TeacherFormPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const departments = useDepartments();
 
   // Edit mode: load the existing teacher to populate the form.
@@ -162,12 +164,17 @@ export function TeacherFormPage() {
               </Field>
             )}
             <Field
-              label={isEdit ? "New password" : "Initial password"}
+              label="Account password"
               required={!isEdit}
               error={errors.password?.message}
               hint={isEdit ? "Leave blank to keep the current password. Min 10 chars, with upper/lower/digit/symbol." : "Min 10 chars, with upper/lower/digit/symbol."}
             >
-              <TextInput type="text" {...register("password")} />
+              <div className="relative">
+                <TextInput type={showPw ? "text" : "password"} autoComplete="new-password" {...register("password")} />
+                <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-muted hover:text-ink" aria-label={showPw ? "Hide password" : "Show password"}>
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </Field>
           </div>
         </Card>

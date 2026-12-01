@@ -110,7 +110,7 @@ export function AppRoutes() {
 
           {/* Fees */}
           <Route path="fees" element={<Protected roles={["admin"]}><FeeListPage /></Protected>} />
-          <Route path="fees/:id" element={<Protected><InvoiceDetailPage /></Protected>} />
+          <Route path="fees/:id" element={<Protected roles={["admin"]}><InvoiceDetailPage /></Protected>} />
           <Route path="student/fees" element={<Protected roles={["student"]}><InvoiceDetailPage /></Protected>} />
 
           {/* Timetable, materials, notices, reports */}

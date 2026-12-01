@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.limiter import rate_limit
 from app.database.session import get_db
 from app.models.user import User
@@ -62,6 +62,17 @@ async def change_password(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    # Password changes are administrator-managed: only an admin can change a
+    # password voluntarily (their own, via the key icon in the Topbar, or a
+    # teacher/student's via the edit form's "Account password" field). A
+    # non-admin may use this endpoint ONLY to clear a forced reset
+    # (must_reset_password=True, set by an admin's reset action) — the voluntary
+    # "change my password" path is blocked so students/teachers cannot change
+    # their own credentials.
+    if user.role != "admin" and not getattr(user, "must_reset_password", False):
+        raise ForbiddenError(
+            "Only an administrator can change your password. Contact an administrator to reset it."
+        )
     await auth_service.change_password(db, request, user, payload.current_password, payload.new_password)
     return {"message": "Password changed."}
 

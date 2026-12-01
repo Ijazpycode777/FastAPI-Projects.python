@@ -75,7 +75,7 @@ export function InvoiceDetailPage() {
   return (
     <div>
       <PageHeader title={inv.invoice_number} description={`Issued ${formatDate(inv.issued_date)} · due ${formatDate(inv.due_date)}`}
-        action={<a href={`${API_BASE}/reports/payments?`} className="btn-secondary" onClick={(e) => { e.preventDefault(); window.open(`${API_BASE}/reports/fees/${inv.student_id}.pdf`, "_blank"); }}><Download size={16} /> PDF</a>} />
+        action={<a href={`${API_BASE}/reports/fees/${inv.student_id}.pdf`} target="_blank" rel="noreferrer" className="btn-secondary"><Download size={16} /> PDF</a>} />
       <div className="grid lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
           <CardHeader title="Invoice" action={<Badge status={inv.status}>{inv.status}</Badge>} />

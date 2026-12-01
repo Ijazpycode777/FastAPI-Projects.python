@@ -29,7 +29,7 @@ export function AttendanceHistoryPage() {
 
   const columns: Column<AttendanceRecord>[] = [
     { key: "attendance_date", header: "Date", render: (r) => formatDate(r.attendance_date) },
-    { key: "subject_id", header: "Subject", render: (r) => <span className="text-slate-muted">{r.subject_id.slice(0, 8)}</span> },
+    { key: "subject_name", header: "Subject", render: (r) => <span className="text-slate-muted">{r.subject_name ?? "—"}</span> },
     { key: "status", header: "Status", render: (r) => <Badge status={r.status} >{r.status}</Badge> },
     { key: "is_finalized", header: "Finalized", render: (r) => <span className="text-slate-muted">{r.is_finalized ? "Yes" : "No"}</span> },
     { key: "note", header: "Note", render: (r) => r.note || "—" },

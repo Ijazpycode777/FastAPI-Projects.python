@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.database.session import get_db
+from app.models.academic import Subject
 from app.models.examinations import Examination, StudentMark
 from app.models.user import User
 from app.schemas.examinations import (
@@ -82,7 +83,16 @@ async def list_marks(exam_id: str, user: User = Depends(get_current_user), db: A
         # Staff: teachers must be authorized for the exam; admins see all.
         await exam_service.assert_teacher_can_manage_exam(db, user, exam)
         rows = await db.execute(select(StudentMark).where(StudentMark.examination_id == exam_id))
-    return [StudentMarkOut.model_validate(r) for r in rows.scalars().all()]
+    marks = rows.scalars().all()
+    # Resolve subject names in one query so the UI shows names, not UUIDs.
+    subject_ids = {str(m.subject_id) for m in marks}
+    names: dict[str, str] = {}
+    if subject_ids:
+        res = await db.execute(select(Subject).where(Subject.id.in_(subject_ids)))
+        names = {str(s.id): s.name for s in res.scalars().all()}
+    for m in marks:
+        m.subject_name = names.get(str(m.subject_id))
+    return [StudentMarkOut.model_validate(m) for m in marks]
 
 
 @router.post("/{exam_id}/publish", response_model=ExaminationOut, dependencies=[Depends(require_staff())])

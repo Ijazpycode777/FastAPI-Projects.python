@@ -21,7 +21,7 @@ export function FeeListPage() {
 
   const columns: Column<FeeInvoice>[] = [
     { key: "invoice_number", header: "Invoice", render: (i) => <span className="font-medium text-ink">{i.invoice_number}</span> },
-    { key: "student_id", header: "Student", render: (i) => <span className="text-slate-muted">{i.student_id.slice(0, 8)}</span> },
+    { key: "student_name", header: "Student", render: (i) => <span className="text-slate-muted">{i.student_name ?? "—"}</span> },
     { key: "amount", header: "Amount", render: (i) => formatCurrency(i.amount) },
     { key: "issued_date", header: "Issued", render: (i) => formatDate(i.issued_date) },
     { key: "due_date", header: "Due", render: (i) => formatDate(i.due_date) },

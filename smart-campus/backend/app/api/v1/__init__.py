@@ -14,6 +14,7 @@ from app.api.v1 import (
     materials,
     notices,
     reports,
+    results,
     students,
     teacher_attendance,
     teachers,
@@ -29,6 +30,7 @@ api_router.include_router(timetable.router)
 api_router.include_router(attendance.router)
 api_router.include_router(teacher_attendance.router)
 api_router.include_router(examinations.router)
+api_router.include_router(results.router)
 api_router.include_router(grading.router)
 api_router.include_router(fees.router)
 api_router.include_router(materials.router)

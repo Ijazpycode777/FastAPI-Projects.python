@@ -111,6 +111,8 @@ export interface AttendanceRecord {
   id: string; student_id: string; status: "present" | "absent" | "late" | "excused";
   attendance_date: string; subject_id: string; class_id: string; section_id?: string | null;
   is_finalized: boolean; note?: string | null;
+  // Resolved on read (joined from Subject) — shown instead of a raw UUID.
+  subject_name?: string | null;
 }
 export interface AttendanceSummary {
   student_id: string; present: number; absent: number; late: number; excused: number;
@@ -138,6 +140,8 @@ export interface Examination {
 }
 export interface StudentMark {
   id: string; examination_id: string; student_id: string; subject_id: string;
+  // Resolved on read (joined from Subject) — shown instead of a raw UUID.
+  subject_name?: string | null;
   marks_obtained: number; is_absent: boolean; grade?: string | null; percentage?: number | null;
   is_pass?: boolean | null; status: string;
 }
@@ -145,6 +149,8 @@ export interface StudentMark {
 export interface FeeStructure { id: string; name: string; amount: number; frequency: string; is_active: boolean; }
 export interface FeeInvoice {
   id: string; invoice_number: string; student_id: string; amount: number;
+  // Resolved on read (joined from Student) — shown instead of a raw UUID.
+  student_name?: string | null;
   issued_date: string; due_date: string; status: string;
 }
 export interface InvoiceDetail extends FeeInvoice {

@@ -110,6 +110,9 @@ class StudentMarkOut(ORMBase):
     examination_id: str
     student_id: str
     subject_id: str
+    # Resolved on read (joined from Subject) so the UI can show a subject name
+    # instead of a raw subject_id UUID. Optional — not populated by every caller.
+    subject_name: str | None = None
     marks_obtained: float
     is_absent: bool
     grade: str | None = None

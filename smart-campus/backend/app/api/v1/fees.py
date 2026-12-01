@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.database.session import get_db
 from app.models.fees import FeeInvoice, FeeStructure, Payment
+from app.models.people import Student
 from app.models.user import User
 from app.schemas.fees import (
     FeeInvoiceOut,
@@ -48,7 +49,16 @@ async def list_invoices(student_id: str | None = Query(None), status: str | None
         stmt = stmt.where(FeeInvoice.student_id == student_id)
     if status:
         stmt = stmt.where(FeeInvoice.status == status)
-    return [FeeInvoiceOut.model_validate(r) for r in (await db.execute(stmt.limit(200))).scalars().all()]
+    rows = (await db.execute(stmt.limit(200))).scalars().all()
+    # Resolve student names in one query so the fees list shows names, not UUIDs.
+    student_ids = {str(r.student_id) for r in rows}
+    names: dict[str, str] = {}
+    if student_ids:
+        res = await db.execute(select(Student).where(Student.id.in_(student_ids)))
+        names = {str(s.id): s.full_name for s in res.scalars().all()}
+    for r in rows:
+        r.student_name = names.get(str(r.student_id))
+    return [FeeInvoiceOut.model_validate(r) for r in rows]
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceDetailOut)
@@ -56,10 +66,17 @@ async def invoice_detail(invoice_id: str, user: User = Depends(get_current_user)
     invoice = await db.get(FeeInvoice, invoice_id)
     if invoice is None:
         raise NotFoundError("Invoice not found.")
-    if user.role == "student" and str(invoice.student_id) != str(user.student_profile.id):
-        from app.core.exceptions import ForbiddenError
-        raise ForbiddenError("Not your invoice.")
+    # Fee records are admin/owner-only — a teacher may not read another student's
+    # invoice or payments by guessing an ID.
+    if user.role == "student":
+        if str(invoice.student_id) != str(user.student_profile.id):
+            raise ForbiddenError("Not your invoice.")
+    elif user.role != "admin":
+        raise ForbiddenError("Only administrators can view fee invoices.")
     detail = await fee_service.invoice_detail(db, invoice)
+    # Attach the resolved student name so the UI shows a name, not a UUID.
+    student = await db.get(Student, str(invoice.student_id))
+    invoice.student_name = student.full_name if student else None
     out = InvoiceDetailOut(**FeeInvoiceOut.model_validate(invoice).model_dump(),
                            paid_amount=detail["paid_amount"], outstanding=detail["outstanding"],
                            payments=[PaymentOut.model_validate(p) for p in detail["payments"]])
@@ -78,7 +95,11 @@ async def my_statement(user: User = Depends(require_student()), db: AsyncSession
 
 @router.get("/statement/{student_id}")
 async def statement(student_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if user.role == "student" and str(user.student_profile.id) != str(student_id):
-        from app.core.exceptions import ForbiddenError
-        raise ForbiddenError("Not your statement.")
+    # A full fee statement is admin/owner-only — a teacher may not read another
+    # student's financial statement by guessing an ID.
+    if user.role == "student":
+        if str(user.student_profile.id) != str(student_id):
+            raise ForbiddenError("Not your statement.")
+    elif user.role != "admin":
+        raise ForbiddenError("Only administrators can view fee statements.")
     return await fee_service.student_statement(db, student_id)

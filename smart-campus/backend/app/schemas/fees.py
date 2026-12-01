@@ -42,6 +42,9 @@ class FeeInvoiceOut(ORMBase):
     id: str
     invoice_number: str
     student_id: str
+    # Resolved on read (joined from Student) so the fees list shows a student
+    # name instead of a raw student_id UUID.
+    student_name: str | None = None
     fee_structure_id: str
     academic_session_id: str
     amount: float

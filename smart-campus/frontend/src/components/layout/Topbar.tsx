@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, Bell } from "lucide-react";
+import { LogOut, Menu, Bell, KeyRound } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnseenNotices } from "@/hooks/useUnseenNotices";
 import { initials } from "@/lib/utils";
+import { ChangePasswordModal } from "@/features/authentication/ChangePasswordModal";
 
 interface TopbarProps {
   onOpenMenu: () => void;
@@ -20,12 +22,18 @@ function pageTitle(pathname: string): string {
  * The bell opens the Notices view and is the sole entry point to it (the
  * sidebar link was removed). The red dot appears only while there is at least
  * one ongoing notice the current user has not yet seen, and clears the instant
- * the bell is clicked (or the notices view is opened). */
+ * the bell is clicked (or the notices view is opened).
+ *
+ * The key icon (admin only, next to Log out) opens the change-password modal.
+ * Students/teachers never see it — their passwords are managed by an admin via
+ * the account edit form's "Account password" field. */
 export function Topbar({ onOpenMenu }: TopbarProps) {
   const { profile, logout } = useAuth();
   const { hasUnseen, markAllSeen } = useUnseenNotices();
   const location = useLocation();
   const navigate = useNavigate();
+  const [pwOpen, setPwOpen] = useState(false);
+  const isAdmin = profile?.user.role === "admin";
 
   const handleLogout = async () => {
     await logout();
@@ -68,11 +76,17 @@ export function Topbar({ onOpenMenu }: TopbarProps) {
             <p className="text-[13px] font-semibold text-ink">{profile?.user.full_name}</p>
             <p className="text-[11px] text-slate-muted truncate max-w-[180px]">{profile?.user.email}</p>
           </div>
+          {isAdmin && (
+            <button onClick={() => setPwOpen(true)} className="btn-ghost !px-2" aria-label="Change password" title="Change password">
+              <KeyRound size={18} />
+            </button>
+          )}
           <button onClick={handleLogout} className="btn-ghost !px-2" aria-label="Log out" title="Log out">
             <LogOut size={18} />
           </button>
         </div>
       </div>
+      {isAdmin && <ChangePasswordModal open={pwOpen} onClose={() => setPwOpen(false)} />}
     </header>
   );
 }

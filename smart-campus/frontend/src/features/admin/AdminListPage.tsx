@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, KeyRound } from "lucide-react";
+import { ShieldCheck, KeyRound, Eye, EyeOff } from "lucide-react";
 import { PageHeader, Card, CardHeader, Badge, EmptyState, ErrorState, Skeleton } from "@/components/common";
 import { Field, TextInput } from "@/components/forms";
 import { http, ApiError } from "@/lib/api";
@@ -24,6 +24,7 @@ export function AdminListPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const { profile } = useAuth();
   const selfId = profile?.user.id;
 
@@ -70,7 +71,12 @@ export function AdminListPage() {
           <Field label="Email" required error={errors.email?.message}><TextInput type="email" {...register("email")} /></Field>
           <Field label="Phone"><TextInput {...register("phone")} /></Field>
           <Field label="Password" required error={errors.password?.message} hint="Hand this to the new admin — they can change it later from their own account.">
-            <TextInput type="text" {...register("password")} />
+            <div className="relative">
+              <TextInput type={showPw ? "text" : "password"} autoComplete="new-password" {...register("password")} />
+              <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-muted hover:text-ink" aria-label={showPw ? "Hide password" : "Show password"}>
+                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </Field>
           <div className="sm:col-span-2 flex justify-end">
             <button type="submit" disabled={submitting} className="btn-primary">

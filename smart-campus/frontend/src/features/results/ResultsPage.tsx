@@ -21,7 +21,7 @@ export function ResultsPage() {
   });
 
   const columns: Column<StudentMark>[] = [
-    { key: "subject_id", header: "Subject", render: (m) => <span className="text-slate-muted">{m.subject_id.slice(0, 8)}</span> },
+    { key: "subject_name", header: "Subject", render: (m) => <span className="text-slate-muted">{m.subject_name ?? "—"}</span> },
     { key: "marks_obtained", header: "Marks" },
     { key: "percentage", header: "%", render: (m) => m.percentage ? `${m.percentage}%` : "—" },
     { key: "grade", header: "Grade", render: (m) => m.grade ? <Badge>{m.grade}</Badge> : "—" },

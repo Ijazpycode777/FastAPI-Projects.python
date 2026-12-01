@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, GraduationCap, CalendarCheck, FileText, ClipboardList,
-  Wallet, CalendarDays, BookOpen, BarChart3, Layers, ShieldCheck, KeyRound,
+  Wallet, CalendarDays, BookOpen, BarChart3, Layers, ShieldCheck,
 } from "lucide-react";
 import type { Role } from "@/lib/constants";
 
@@ -12,7 +12,12 @@ export interface NavItem {
   group: string;
 }
 
-/** Role-aware navigation, grouped by section. Filtered at render time by role. */
+/** Role-aware navigation, grouped by section. Filtered at render time by role.
+ *
+ * "Change Password" is intentionally absent from the sidebar — password
+ * changes are administrator-managed. An admin changes their own password via
+ * the key icon in the Topbar (next to Log out), and a teacher/student's
+ * password via the "Account password" field on that account's edit form. */
 export const NAV: NavItem[] = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, roles: ["admin"], group: "Main" },
   { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, roles: ["teacher"], group: "Main" },
@@ -31,9 +36,8 @@ export const NAV: NavItem[] = [
   { to: "/student/fees", label: "My Fees", icon: Wallet, roles: ["student"], group: "Finance" },
   // Notices is intentionally absent from the sidebar — it is reachable only
   // via the bell icon in the Topbar, which doubles as the unseen-notice badge.
-  { to: "/reports", label: "Reports", icon: BarChart3, roles: ["admin", "teacher"], group: "Communication" },
-  { to: "/change-password", label: "Change Password", icon: KeyRound, roles: ["admin", "teacher", "student"], group: "Account" },
+  { to: "/reports", label: "Reports", icon: BarChart3, roles: ["admin", "teacher"], group: "Reports" },
 ];
 
 /** Stable group ordering for sidebar rendering. */
-export const NAV_GROUP_ORDER = ["Main", "People", "Academics", "Finance", "Communication", "Account"];
+export const NAV_GROUP_ORDER = ["Main", "People", "Academics", "Finance", "Reports"];

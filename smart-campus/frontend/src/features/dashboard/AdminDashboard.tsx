@@ -141,7 +141,7 @@ function DashboardSkeleton() {
   return (
     <div>
       <PageHeader title="Administrator Dashboard" />
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
       </div>
       <div className="grid lg:grid-cols-3 gap-4 mt-6">

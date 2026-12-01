@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Users, CalendarClock, Clock, Info } from "lucide-react";
+import { ArrowLeft, Users, CalendarClock, Clock, Info, FileSpreadsheet } from "lucide-react";
 import {
   PageHeader, Card, CardHeader, Badge, EmptyState, ErrorState, Skeleton,
 } from "@/components/common";
 import { DataTable } from "@/components/tables/DataTable";
 import type { Column } from "@/components/tables/DataTable";
+import { API_BASE } from "@/lib/api";
 import { useClassRoster, useSections } from "@/features/academicQueries";
 import { useAuth } from "@/hooks/useAuth";
 import type { ClassRosterStudent, LiveStatus } from "@/types";
@@ -83,9 +84,14 @@ export function ClassRosterPage() {
           ? `${roster.program_name ?? "—"} · Year ${roster.year}${role === "teacher" ? " · one of your assigned classes" : ""}`
           : "Students currently enrolled in this class."}
         action={
-          <button onClick={() => navigate("/classes")} className="btn-secondary">
-            <ArrowLeft size={16} /> Back to classes
-          </button>
+          <div className="flex items-center gap-2">
+            <a href={`${API_BASE}/reports/attendance/class/${classId}.xlsx`} target="_blank" rel="noreferrer" className="btn-secondary">
+              <FileSpreadsheet size={16} /> Export
+            </a>
+            <button onClick={() => navigate("/classes")} className="btn-secondary">
+              <ArrowLeft size={16} /> Back
+            </button>
+          </div>
         }
       />
 
