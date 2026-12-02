@@ -19,9 +19,9 @@ export function CardHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-export function Badge({ status, children }: { status?: string; children: ReactNode }) {
+export function Badge({ status, className, children }: { status?: string; className?: string; children: ReactNode }) {
   const tone = status ? STATUS_TONE[status] ?? "bg-slate-border text-slate-muted" : "bg-slate-border text-slate-muted";
-  return <span className={cn("badge", tone)}>{children}</span>;
+  return <span className={cn("badge", tone, className)}>{children}</span>;
 }
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {

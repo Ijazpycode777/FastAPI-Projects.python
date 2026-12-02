@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { usePrograms, useClasses } from "@/features/academicQueries";
 import type { StudyMaterial } from "@/types";
-import { formatDateTime, humanSize } from "@/lib/utils";
+import { formatDateTime, humanSize, fileTypeLabel } from "@/lib/utils";
 
 /** Browsers can render PDF and images inline; Office formats cannot, so they
  *  only get a Download button (preview would just download anyway). */
@@ -94,9 +94,13 @@ export function MaterialsPage() {
 
                 {m.description && <p className="text-sm text-slate-muted mt-3 line-clamp-2">{m.description}</p>}
 
-                {/* Meta: file type + size, wrapped (never overflows). */}
+                {/* Meta: file type + size, wrapped (never overflows). The type
+                    badge uses a friendly short label (PDF/DOCX/…) instead of the
+                    raw MIME subtype, which for Office files is a 50+ char string
+                    that blows past the card. max-w-full + truncate is a
+                    belt-and-suspenders guard against any unexpected long value. */}
                 <div className="flex items-center gap-2 mt-4 flex-wrap">
-                  <Badge>{m.content_type.split("/")[1]?.toUpperCase() ?? "FILE"}</Badge>
+                  <Badge className="max-w-full min-w-0 truncate">{fileTypeLabel(m.content_type, m.file_name)}</Badge>
                   <span className="text-xs text-slate-muted">{humanSize(m.file_size)}</span>
                 </div>
 
