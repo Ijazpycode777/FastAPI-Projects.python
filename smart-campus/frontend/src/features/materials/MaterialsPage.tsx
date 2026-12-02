@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Upload, Download, Eye, Trash2 } from "lucide-react";
+import { BookOpen, Upload, Download, Eye, Trash2, FileX2 } from "lucide-react";
 import { PageHeader, Card, Badge, EmptyState, ErrorState, Modal } from "@/components/common";
 import { Field, TextInput, Textarea, Select } from "@/components/forms";
-import { http, API_BASE } from "@/lib/api";
+import { http } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { usePrograms, useClasses } from "@/features/academicQueries";
@@ -55,6 +55,61 @@ export function MaterialsPage() {
     deleteMutation.mutate(m.id);
   };
 
+  // Track which material is mid-download so its button shows "Downloading…"
+  // and is disabled until the blob resolves.
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  /** Fetch a material's bytes as a blob via the authenticated API client.
+   *  Returns null and surfaces a toast on any non-OK response — this is the
+   *  fix for the "file.json" bug: a plain <a href> download would make the
+   *  browser save the 404 JSON error body as a .json file. Going through
+   *  fetch() lets us detect the failure and tell the user instead. */
+  async function fetchMaterialBlob(m: StudyMaterial, kind: "download" | "preview"): Promise<Blob | null> {
+    const res = await http.raw(`/materials/${m.id}/${kind}`);
+    if (!res.ok) {
+      let msg = `File not available (server returned ${res.status}).`;
+      try {
+        const body = await res.json();
+        if (body?.error?.message) msg = body.error.message;
+      } catch { /* non-JSON error body — keep the default message */ }
+      toast.error("Could not download material", msg);
+      return null;
+    }
+    return await res.blob();
+  }
+
+  async function onDownload(m: StudyMaterial) {
+    setDownloadingId(m.id);
+    try {
+      const blob = await fetchMaterialBlob(m, "download");
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = m.file_name || "download";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
+  async function onPreview(m: StudyMaterial) {
+    setDownloadingId(m.id);
+    try {
+      const blob = await fetchMaterialBlob(m, "preview");
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      // Revoke after a delay so the new tab has time to load the blob URL.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
   return (
     <div>
       <PageHeader title="Study Materials" description={canUpload ? "Upload and manage educational resources for your classes." : "Download materials shared for your class."}
@@ -94,32 +149,41 @@ export function MaterialsPage() {
 
                 {m.description && <p className="text-sm text-slate-muted mt-3 line-clamp-2">{m.description}</p>}
 
-                {/* Meta: file type + size, wrapped (never overflows). The type
-                    badge uses a friendly short label (PDF/DOCX/…) instead of the
-                    raw MIME subtype, which for Office files is a 50+ char string
-                    that blows past the card. max-w-full + truncate is a
-                    belt-and-suspenders guard against any unexpected long value. */}
+                {/* Meta: file type + size. When the file bytes are missing
+                    (orphaned upload — the DB row exists but file_data is NULL
+                    and the storage file is gone) show a "File missing" badge so
+                    the user knows the download would fail BEFORE they click it,
+                    instead of receiving a downloaded JSON error file. */}
                 <div className="flex items-center gap-2 mt-4 flex-wrap">
                   <Badge className="max-w-full min-w-0 truncate">{fileTypeLabel(m.content_type, m.file_name)}</Badge>
                   <span className="text-xs text-slate-muted">{humanSize(m.file_size)}</span>
+                  {!m.file_available && (
+                    <Badge className="!bg-rose/10 !text-rose inline-flex items-center gap-1">
+                      <FileX2 size={12} /> File missing
+                    </Badge>
+                  )}
                 </div>
 
-                {/* Actions pinned to the card bottom: Preview (inline, for
-                    PDF/images) + Download (attachment). Both full-width split so
-                    they stay within the card on every screen size. */}
+                {/* Actions pinned to the card bottom. Download/Preview go
+                    through fetchMaterialBlob (authenticated fetch + blob URL)
+                    so a 404 surfaces as a toast, never as a saved JSON file.
+                    Both are disabled when file_available is false; staff can
+                    still delete the orphaned row via the trash button above. */}
                 <div className="flex items-center gap-2 mt-auto pt-3">
                   {previewable && (
                     <button type="button"
-                      onClick={() => window.open(`${API_BASE}/materials/${m.id}/preview`, "_blank")}
-                      className="btn-secondary flex-1 inline-flex items-center justify-center gap-1.5">
+                      disabled={!m.file_available || downloadingId === m.id}
+                      onClick={() => onPreview(m)}
+                      className="btn-secondary flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
                       <Eye size={15} /> Preview
                     </button>
                   )}
-                  <a href={`${API_BASE}/materials/${m.id}/download`}
-                    className="btn-primary flex-1 inline-flex items-center justify-center gap-1.5 no-underline"
-                    download>
-                    <Download size={15} /> Download
-                  </a>
+                  <button type="button"
+                    disabled={!m.file_available || downloadingId === m.id}
+                    onClick={() => onDownload(m)}
+                    className="btn-primary flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <Download size={15} /> {downloadingId === m.id ? "Downloading…" : "Download"}
+                  </button>
                 </div>
 
                 <p className="text-[11px] text-slate-muted mt-3">Uploaded {formatDateTime(m.created_at)}</p>

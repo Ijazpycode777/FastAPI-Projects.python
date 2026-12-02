@@ -153,6 +153,44 @@ async def upload(
                 pass
 
 
+async def annotate_availability(db: AsyncSession, materials: list[StudyMaterial]) -> None:
+    """Set ``file_available`` on each material in-place for list serialization.
+
+    The list query defers ``file_data`` (so we never load every file's bytes),
+    so we cannot simply check ``material.file_data is not None`` per row. Instead
+    one batched query returns the ids whose ``file_data`` is non-null; any id in
+    that set is available. Rows NOT in the set are legacy/seeded rows whose
+    bytes live in local/S3 storage (or are orphaned) — for those we stat the
+    storage backend once. This keeps the list O(1) DB round-trips plus a cheap
+    filesystem check only for the (rare) rows without DB bytes.
+    """
+    if not materials:
+        return
+    ids = [m.id for m in materials]
+    has_bytes_ids = set(
+        (await db.execute(
+            select(StudyMaterial.id).where(StudyMaterial.id.in_(ids), StudyMaterial.file_data.is_not(None))
+        )).scalars().all()
+    )
+    storage = None
+    for m in materials:
+        if m.id in has_bytes_ids:
+            m.file_available = True
+            continue
+        # Legacy/orphaned row: file_data is NULL. The bytes (if any) live in the
+        # storage backend keyed by storage_key. If the storage file is gone the
+        # download would 404 — flag it so the frontend shows "file missing"
+        # instead of offering a Download that yields a JSON error file.
+        if storage is None:
+            storage = get_storage()
+        try:
+            m.file_available = storage.exists(m.storage_key)
+        except Exception:
+            # A broken storage backend must never break the list — treat as
+            # unavailable so the user sees the missing-file status.
+            m.file_available = False
+
+
 async def list_for_student(db: AsyncSession, student: Student) -> list[StudyMaterial]:
     """Materials the student is authorized to see: their exact class only.
 

@@ -19,6 +19,12 @@ class StudyMaterialOut(ORMBase):
     file_size: int
     content_type: str
     is_active: bool
+    # Whether the file bytes are actually retrievable right now. False when
+    # ``file_data`` is NULL and the legacy storage file is missing — the row
+    # is advertised in the list but the download would 404. The list endpoint
+    # annotates this per row (see material_service.annotate_availability); a
+    # freshly uploaded material always has bytes, so the default is True.
+    file_available: bool = True
 
 
 class StudyMaterialCreate(BaseModel):

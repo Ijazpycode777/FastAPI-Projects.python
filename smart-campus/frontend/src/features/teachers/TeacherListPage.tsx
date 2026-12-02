@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Search, GraduationCap, FilterX } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, GraduationCap, FilterX, Trash2 } from "lucide-react";
 import { PageHeader, Badge, Pagination, EmptyState, ErrorState } from "@/components/common";
 import { DataTable, type Column } from "@/components/tables/DataTable";
 import { Select } from "@/components/forms";
 import { useDebounce } from "@/hooks/useDebounce";
-import { http } from "@/lib/api";
+import { http, ApiError } from "@/lib/api";
+import { useToast } from "@/hooks/useToast";
 import { useDepartments } from "@/features/academicQueries";
 import type { Page, Teacher, Subject } from "@/types";
 import { formatDate } from "@/lib/utils";
@@ -41,6 +42,24 @@ export function TeacherListPage() {
   const hasFilters = !!(departmentId || subjectId || status || q);
   const clearFilters = () => { setQ(""); setDepartmentId(""); setSubjectId(""); setStatus(""); setPage(1); };
 
+  const toast = useToast();
+  const qc = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => http.del(`/teachers/${id}`),
+    onSuccess: () => { toast.success("Teacher deleted"); qc.invalidateQueries({ queryKey: ["teachers"] }); },
+    onError: (e: unknown) => {
+      // 409 means the teacher has attendance/timetable history (RESTRICT FKs)
+      // — the backend message tells the admin what to reassign or remove first.
+      const msg = e instanceof ApiError ? e.message : "Could not delete teacher.";
+      toast.error("Cannot delete teacher", msg);
+    },
+  });
+
+  const onDelete = (t: Teacher) => {
+    if (!confirm(`Permanently delete "${t.full_name}"? This removes the teacher and their login account. This cannot be undone.`)) return;
+    deleteMutation.mutate(t.id);
+  };
+
   const onSort = (key: string) => {
     const backendKey = key === "full_name" ? "full_name" : "created_at";
     if (sortKey === backendKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -59,6 +78,14 @@ export function TeacherListPage() {
     { key: "subject", header: "Subject", render: (t) => <span className="text-slate-muted truncate block max-w-[180px]">{t.subject || "—"}</span> },
     { key: "joining_date", header: "Joined", render: (t) => formatDate(t.joining_date) },
     { key: "employment_status", header: "Status", render: (t) => <Badge status={t.employment_status}>{t.employment_status}</Badge> },
+    { key: "actions", header: "", render: (t) => (
+      <button type="button" title="Delete teacher" aria-label={`Delete ${t.full_name}`}
+        disabled={deleteMutation.isPending}
+        onClick={(e) => { e.stopPropagation(); onDelete(t); }}
+        className="btn-ghost !px-1.5 !py-1.5 text-slate-muted hover:text-rose">
+        <Trash2 size={15} />
+      </button>
+    ) },
   ];
 
   return (

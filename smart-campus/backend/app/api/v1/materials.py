@@ -31,6 +31,9 @@ async def upload(
         db, user, title=title, description=description,
         class_id=class_id, file=file,
     )
+    # A freshly uploaded material always has bytes in file_data, so it is
+    # available; set the flag explicitly so the response carries it.
+    material.file_available = True
     return StudyMaterialOut.model_validate(material)
 
 
@@ -47,6 +50,9 @@ async def list_materials(
         if class_id:
             stmt = stmt.where(StudyMaterial.class_id == class_id)
         rows = (await db.execute(stmt.limit(100))).scalars().all()
+    # Annotate each row with file_available so the frontend can tell which
+    # materials have retrievable bytes vs. orphaned rows whose download 404s.
+    await material_service.annotate_availability(db, list(rows))
     return [StudyMaterialOut.model_validate(r) for r in rows]
 
 

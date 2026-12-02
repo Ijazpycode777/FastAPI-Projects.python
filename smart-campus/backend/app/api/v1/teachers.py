@@ -88,3 +88,19 @@ async def activate(teacher_id: str, admin: User = Depends(require_admin()), db: 
     if teacher is None:
         raise NotFoundError("Teacher not found.")
     return TeacherOut.model_validate(await teacher_service.toggle_active(db, admin, teacher, True))
+
+
+@router.delete("/{teacher_id}", dependencies=[Depends(require_admin())])
+async def delete_teacher(teacher_id: str, admin: User = Depends(require_admin()), db: AsyncSession = Depends(get_db)):
+    """Hard-delete a teacher and its user account.
+
+    Refused with 409 when the teacher has attendance records or timetable
+    entries (RESTRICT FKs) — the admin must reassign/remove those first or use
+    deactivate. Otherwise the user row is deleted and CASCADE removes the
+    profile, assignments and teacher self-attendance. Audit row retained.
+    """
+    teacher = await db.get(Teacher, teacher_id)
+    if teacher is None:
+        raise NotFoundError("Teacher not found.")
+    await teacher_service.delete_teacher(db, admin, teacher)
+    return {"message": "Teacher deleted."}

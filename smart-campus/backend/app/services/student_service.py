@@ -4,12 +4,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.models.academic import AcademicSession, ClassLevel, Program, Section
+from app.models.fees import FeeInvoice, Payment
 from app.models.people import (
     BoardExaminationRecord,
     Guardian,
@@ -394,6 +395,49 @@ async def toggle_active(db: AsyncSession, actor: User, student: Student, active:
     await db.commit()
     await db.refresh(student)
     return student
+
+
+async def delete_student(db: AsyncSession, actor: User, student: Student) -> None:
+    """Hard-delete a student and its linked user account.
+
+    Deleting the user cascades to the student profile and all CASCADE-owned
+    rows (enrolments, board records, academic history, attendance records,
+    marks). The schema FORBIDS the delete when the student has financial
+    history — ``fee_invoices.student_id`` and ``payments.student_id`` are both
+    NOT NULL with ``ON DELETE RESTRICT`` — so we check those up front and
+    surface a 409 with the counts instead of letting Postgres raise an opaque
+    FK violation. An admin who needs to remove a student with fees must first
+    settle/remove those records (or use deactivate, which keeps the history).
+    """
+    invoice_count = (await db.execute(
+        select(func.count()).select_from(FeeInvoice).where(FeeInvoice.student_id == student.id)
+    )).scalar_one()
+    payment_count = (await db.execute(
+        select(func.count()).select_from(Payment).where(Payment.student_id == student.id)
+    )).scalar_one()
+    if invoice_count or payment_count:
+        parts = []
+        if invoice_count:
+            parts.append(f"{invoice_count} fee invoice(s)")
+        if payment_count:
+            parts.append(f"{payment_count} payment(s)")
+        raise ConflictError(
+            f"Cannot delete student: {' and '.join(parts)} reference them. "
+            "Settle or remove the financial records first, or deactivate the student instead."
+        )
+
+    before = await snapshot(student)
+    # Delete the user row; the students.user_id ON DELETE CASCADE removes the
+    # profile, and the profile's CASCADE children (enrolments, board records,
+    # academic history, attendance, marks) follow. SET-NULL references
+    # (materials.uploaded_by, marks.marked_by, etc.) are nulled by Postgres.
+    await db.execute(delete(User).where(User.id == student.user_id))
+    await record_audit(
+        db, actor_id=actor.id, actor_role=actor.role,
+        action="student.delete", resource_type="student", resource_id=student.id,
+        before=before, after=None,
+    )
+    await db.commit()
 
 
 async def promote(db: AsyncSession, actor: User, data: dict[str, Any]) -> Student:

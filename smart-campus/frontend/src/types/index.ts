@@ -190,6 +190,10 @@ export interface StudyMaterial {
   id: string; title: string; description?: string | null; subject_id: string; class_id: string;
   section_id?: string | null; file_name: string; file_size: number; content_type: string;
   created_at: string; is_active: boolean;
+  /** Whether the file bytes are actually retrievable right now. False when the
+   *  DB row exists but the bytes are missing (orphaned upload) — the download
+   *  would 404, so the UI must show "file missing" instead of a live button. */
+  file_available: boolean;
 }
 
 export interface Notice {

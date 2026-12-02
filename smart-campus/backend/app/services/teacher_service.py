@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.models.academic import Department
+from app.models.attendance import AttendanceRecord
 from app.models.people import Teacher
+from app.models.timetable import TimetableEntry
 from app.models.user import User
 from app.repositories.audit import record_audit, snapshot
 from app.security.password import hash_password
@@ -135,3 +137,46 @@ async def toggle_active(db: AsyncSession, actor: User, teacher: Teacher, active:
     await db.commit()
     await db.refresh(teacher)
     return teacher
+
+
+async def delete_teacher(db: AsyncSession, actor: User, teacher: Teacher) -> None:
+    """Hard-delete a teacher and its linked user account.
+
+    Deleting the user cascades to the teacher profile, ``TeacherAssignment``
+    and ``TeacherAttendance`` (all CASCADE). The schema FORBIDS the delete
+    when the teacher has class-attendance or timetable history — both
+    ``attendance_records.teacher_id`` and ``timetable_entries.teacher_id`` are
+    NOT NULL with ``ON DELETE RESTRICT`` — so those are checked up front and a
+    409 with counts is returned instead of an opaque FK violation. An admin
+    who needs to remove a teacher with history must first reassign/remove
+    those records (or deactivate, which keeps the history).
+    """
+    attendance_count = (await db.execute(
+        select(func.count()).select_from(AttendanceRecord).where(AttendanceRecord.teacher_id == teacher.id)
+    )).scalar_one()
+    timetable_count = (await db.execute(
+        select(func.count()).select_from(TimetableEntry).where(TimetableEntry.teacher_id == teacher.id)
+    )).scalar_one()
+    if attendance_count or timetable_count:
+        parts = []
+        if attendance_count:
+            parts.append(f"{attendance_count} attendance record(s)")
+        if timetable_count:
+            parts.append(f"{timetable_count} timetable entry/entries")
+        raise ConflictError(
+            f"Cannot delete teacher: {' and '.join(parts)} reference them. "
+            "Reassign or remove those records first, or deactivate the teacher instead."
+        )
+
+    before = await snapshot(teacher)
+    # Delete the user row; teachers.user_id ON DELETE CASCADE removes the
+    # profile, and the profile's CASCADE children (assignments, teacher
+    # self-attendance) follow. SET-NULL references (materials.uploaded_by,
+    # examinations.created_by, attendance_records.marked_by) are nulled.
+    await db.execute(delete(User).where(User.id == teacher.user_id))
+    await record_audit(
+        db, actor_id=actor.id, actor_role=actor.role,
+        action="teacher.delete", resource_type="teacher", resource_id=teacher.id,
+        before=before, after=None,
+    )
+    await db.commit()

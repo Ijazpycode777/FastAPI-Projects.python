@@ -1,12 +1,13 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Search, Users, FilterX } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, Users, FilterX, Trash2 } from "lucide-react";
 import { PageHeader, Badge, Pagination, EmptyState, ErrorState } from "@/components/common";
 import { DataTable, type Column } from "@/components/tables/DataTable";
 import { Select } from "@/components/forms";
 import { useDebounce } from "@/hooks/useDebounce";
-import { http } from "@/lib/api";
+import { http, ApiError } from "@/lib/api";
+import { useToast } from "@/hooks/useToast";
 import { useStudents } from "./queries";
 import type { Student, AcademicSession, ClassLevel, Section } from "@/types";
 
@@ -39,6 +40,24 @@ export function StudentListPage() {
   };
   const { data, isLoading, isError, refetch } = useStudents(params);
 
+  const toast = useToast();
+  const qc = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => http.del(`/students/${id}`),
+    onSuccess: () => { toast.success("Student deleted"); qc.invalidateQueries({ queryKey: ["students"] }); },
+    onError: (e: unknown) => {
+      // 409 means the student has fee invoices/payments (RESTRICT FKs) — the
+      // backend message tells the admin exactly what to resolve first.
+      const msg = e instanceof ApiError ? e.message : "Could not delete student.";
+      toast.error("Cannot delete student", msg);
+    },
+  });
+
+  const onDelete = (s: Student) => {
+    if (!confirm(`Permanently delete "${s.full_name}"? This removes the student and their login account. This cannot be undone.`)) return;
+    deleteMutation.mutate(s.id);
+  };
+
   const hasFilters = !!(sessionId || classId || sectionId || status || q);
   const clearFilters = () => { setQ(""); setSessionId(""); setClassId(""); setSectionId(""); setStatus(""); setPage(1); };
 
@@ -62,6 +81,14 @@ export function StudentListPage() {
     { key: "current_class_id", header: "Class", render: (s) => <span className="text-slate-muted">{nameOf(classes.data, s.current_class_id)}</span> },
     { key: "current_section_id", header: "Section", render: (s) => <span className="text-slate-muted">{nameOf(sections.data, s.current_section_id)}</span> },
     { key: "account_status", header: "Status", render: (s) => <Badge status={s.account_status}>{s.account_status}</Badge> },
+    { key: "actions", header: "", render: (s) => (
+      <button type="button" title="Delete student" aria-label={`Delete ${s.full_name}`}
+        disabled={deleteMutation.isPending}
+        onClick={(e) => { e.stopPropagation(); onDelete(s); }}
+        className="btn-ghost !px-1.5 !py-1.5 text-slate-muted hover:text-rose">
+        <Trash2 size={15} />
+      </button>
+    ) },
   ];
 
   return (

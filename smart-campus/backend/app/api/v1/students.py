@@ -116,6 +116,22 @@ async def activate(student_id: str, admin: User = Depends(require_admin()), db: 
     return StudentOut.model_validate(await student_service.toggle_active(db, admin, student, True))
 
 
+@router.delete("/{student_id}", dependencies=[Depends(require_admin())])
+async def delete_student(student_id: str, admin: User = Depends(require_admin()), db: AsyncSession = Depends(get_db)):
+    """Hard-delete a student and its user account.
+
+    Refused with 409 when the student has fee invoices or payments
+    (RESTRICT FKs) — the admin must settle those first or use deactivate.
+    Otherwise the user row is deleted and CASCADE removes the profile and
+    its owned academic history. Audit row retained.
+    """
+    student = await db.get(Student, student_id)
+    if student is None:
+        raise NotFoundError("Student not found.")
+    await student_service.delete_student(db, admin, student)
+    return {"message": "Student deleted."}
+
+
 @router.post("/promote", response_model=StudentOut, dependencies=[Depends(require_admin())])
 async def promote(payload: PromoteIn, admin: User = Depends(require_admin()), db: AsyncSession = Depends(get_db)):
     student = await student_service.promote(db, admin, payload.model_dump())
