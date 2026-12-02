@@ -67,6 +67,31 @@ export interface Section { id: string; class_level_id: string; name: string; cap
 export interface Subject { id: string; program_id: string; code: string; name: string; theory_marks: number; practical_marks: number; }
 export interface Department { id: string; name: string; }
 
+/** Audit log entry (admin-visible activity trail). Mirrors AuditLogOut. */
+export interface AuditLog {
+  id: string; actor_id: string | null; actor_role: string | null;
+  action: string; resource_type: string; resource_id: string | null;
+  before: string | null; after: string | null;
+  ip_address: string | null; user_agent: string | null; created_at: string;
+}
+
+/** Paginated envelope returned by list endpoints (mirrors backend Page<T>). */
+export interface Pagination { page: number; page_size: number; total: number; total_pages: number; }
+export interface Page<T> { items: T[]; pagination: Pagination; }
+
+/** Reports analytics (GET /reports/analytics). fee_summary is admin-only. */
+export interface FeeSummary {
+  total_invoice_amount: number; collected: number; outstanding: number;
+  collection_rate: number; invoice_count: number; payment_count: number;
+}
+export interface TrendPoint { label: string; value: number; }
+export interface AttendanceTrendPoint { label: string; percentage: number; present: number; total: number; }
+export interface ReportAnalytics {
+  fee_summary: FeeSummary | null;
+  fee_trend: TrendPoint[];
+  attendance_trend: AttendanceTrendPoint[];
+}
+
 /** Aggregated class view for the Classes Distribution admin page. */
 export interface SubjectBrief { id: string; code: string; name: string; }
 export interface SectionBrief { id: string; name: string; capacity: number; enrolled: number; }

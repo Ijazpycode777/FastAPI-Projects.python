@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, GraduationCap, CalendarCheck, FileText, ClipboardList,
-  Wallet, CalendarDays, BookOpen, BarChart3, Layers, ShieldCheck,
+  Wallet, CalendarDays, BookOpen, BarChart3, Layers, ShieldCheck, Settings, ScrollText,
 } from "lucide-react";
 import type { Role } from "@/lib/constants";
 
@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { to: "/teachers", label: "Teacher Logs", icon: GraduationCap, roles: ["admin"], group: "People" },
   { to: "/admins", label: "Administrators", icon: ShieldCheck, roles: ["admin"], group: "People" },
   { to: "/classes", label: "Classes Distribution", icon: Layers, roles: ["admin", "teacher"], group: "Academics" },
+  { to: "/academic/settings", label: "Academic Settings", icon: Settings, roles: ["admin"], group: "Academics" },
   { to: "/attendance/mark", label: "Mark Attendance", icon: CalendarCheck, roles: ["teacher"], group: "Academics" },
   { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["admin", "teacher", "student"], group: "Academics" },
   { to: "/examinations", label: "Examinations", icon: FileText, roles: ["admin", "teacher"], group: "Academics" },
@@ -37,7 +38,8 @@ export const NAV: NavItem[] = [
   // Notices is intentionally absent from the sidebar — it is reachable only
   // via the bell icon in the Topbar, which doubles as the unseen-notice badge.
   { to: "/reports", label: "Reports", icon: BarChart3, roles: ["admin", "teacher"], group: "Reports" },
+  { to: "/audit", label: "Audit Log", icon: ScrollText, roles: ["admin"], group: "Administration" },
 ];
 
 /** Stable group ordering for sidebar rendering. */
-export const NAV_GROUP_ORDER = ["Main", "People", "Academics", "Finance", "Reports"];
+export const NAV_GROUP_ORDER = ["Main", "People", "Academics", "Finance", "Reports", "Administration"];

@@ -41,6 +41,8 @@ const ClassRosterPage = lazy(() => import("@/features/academic/ClassRosterPage")
 const NoticesPage = lazy(() => import("@/features/notices/NoticesPage").then((m) => ({ default: m.NoticesPage })));
 const ReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const AdminListPage = lazy(() => import("@/features/admin/AdminListPage").then((m) => ({ default: m.AdminListPage })));
+const AcademicSettingsPage = lazy(() => import("@/features/academic/AcademicSettingsPage").then((m) => ({ default: m.AcademicSettingsPage })));
+const AuditLogPage = lazy(() => import("@/features/admin/AuditLogPage").then((m) => ({ default: m.AuditLogPage })));
 
 function HomeRedirect() {
   const { profile, loading } = useAuth();
@@ -124,6 +126,9 @@ export function AppRoutes() {
           <Route path="classes/:classId" element={<Protected roles={["admin", "teacher"]}><ClassRosterPage /></Protected>} />
           <Route path="notices" element={<Protected><NoticesPage /></Protected>} />
           <Route path="reports" element={<Protected roles={["admin", "teacher"]}><ReportsPage /></Protected>} />
+          {/* Academic structure management (admin) + audit trail (admin). */}
+          <Route path="academic/settings" element={<Protected roles={["admin"]}><AcademicSettingsPage /></Protected>} />
+          <Route path="audit" element={<Protected roles={["admin"]}><AuditLogPage /></Protected>} />
         </Route>
 
         <Route path="*" element={<NotFound />} />

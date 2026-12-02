@@ -18,6 +18,14 @@ from app.security.dependencies import require_admin, require_staff
 from app.services import exam_service, report_service, fee_service, attendance_service
 from app.services.academic_service import teacher_assigned_to_class
 
+from datetime import date, timedelta
+from collections import defaultdict
+
+from app.models.attendance import AttendanceRecord
+from app.models.fees import FeeInvoice
+from app.services.fees_calc import InvoiceView, total_paid, total_outstanding
+from app.schemas.reports import AnalyticsOut, AttendanceTrendPoint, FeeSummaryOut, TrendPoint
+
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
@@ -93,3 +101,75 @@ async def result_sheet(exam_id: str, user: User = Depends(require_staff()), db: 
     buf = report_service.result_sheet_pdf({"name": exam.name}, data)
     return StreamingResponse(buf, media_type="application/pdf",
                              headers={"Content-Disposition": f'attachment; filename="result-{exam_id}.pdf"'})
+
+
+# ---------------- Analytics (fee collection + attendance trend) ----------------
+# Read-only aggregation surfaced on the Reports page. Admin sees the full fee
+# picture; teachers see only their own marked attendance trend (fee fields are
+# null for them so the UI hides the finance cards). Mirrors the fee computation
+# in dashboard_service.admin_dashboard so the numbers stay consistent.
+@router.get("/analytics", response_model=AnalyticsOut)
+async def analytics(user: User = Depends(require_staff()), db: AsyncSession = Depends(get_db)):
+    today = date.today()
+    eight_weeks_ago = today - timedelta(days=56)
+
+    # ---- Attendance trend: last 8 weeks, grouped by ISO week (Mon-Sun). ----
+    att_stmt = select(
+        AttendanceRecord.attendance_date, AttendanceRecord.status
+    ).where(AttendanceRecord.attendance_date >= eight_weeks_ago)
+    if user.role == "teacher":
+        teacher_id = str(user.teacher_profile.id) if getattr(user, "teacher_profile", None) else None
+        # A teacher with no profile (or none assigned) gets an empty trend —
+        # never another teacher's data.
+        att_stmt = att_stmt.where(AttendanceRecord.teacher_id == (teacher_id or "__none__"))
+    att_rows = (await db.execute(att_stmt)).all()
+    weeks: dict[str, dict[str, int]] = defaultdict(lambda: {"present": 0, "total": 0})
+    for att_date, status in att_rows:
+        monday = att_date - timedelta(days=att_date.weekday())
+        key = monday.isoformat()
+        weeks[key]["total"] += 1
+        if status in ("present", "late"):
+            weeks[key]["present"] += 1
+    attendance_trend: list[AttendanceTrendPoint] = []
+    for key in sorted(weeks):
+        w = weeks[key]
+        pct = round(w["present"] / w["total"] * 100, 1) if w["total"] else 0.0
+        attendance_trend.append(AttendanceTrendPoint(
+            label=date.fromisoformat(key).strftime("%b %d"),
+            percentage=pct, present=w["present"], total=w["total"],
+        ))
+
+    # ---- Fee summary + monthly collection trend (admin only). ----
+    fee_summary: FeeSummaryOut | None = None
+    fee_trend: list[TrendPoint] = []
+    if user.role == "admin":
+        invoices = (await db.execute(select(FeeInvoice))).scalars().all()
+        inv_views: list[InvoiceView] = []
+        for inv in invoices:
+            pays = (await db.execute(
+                select(Payment.amount).where(Payment.invoice_id == inv.id)
+            )).scalars().all()
+            inv_views.append(InvoiceView(str(inv.id), float(inv.amount), [float(p) for p in pays]))
+        collected = total_paid(inv_views)
+        outstanding = total_outstanding(inv_views)
+        total_invoice = sum(float(i.amount) for i in invoices)
+        rate = round(collected / total_invoice * 100, 1) if total_invoice else 0.0
+        pay_rows = (await db.execute(select(Payment.paid_at, Payment.amount))).all()
+        by_month: dict[str, float] = {}
+        for pd, amt in pay_rows:
+            if pd:
+                k = pd.strftime("%Y-%m")
+                by_month[k] = by_month.get(k, 0.0) + float(amt)
+        fee_trend = [TrendPoint(label=k, value=round(v, 2)) for k, v in sorted(by_month.items())]
+        fee_summary = FeeSummaryOut(
+            total_invoice_amount=round(total_invoice, 2),
+            collected=round(float(collected), 2),
+            outstanding=round(float(outstanding), 2),
+            collection_rate=rate,
+            invoice_count=len(invoices),
+            payment_count=len(pay_rows),
+        )
+
+    return AnalyticsOut(
+        fee_summary=fee_summary, fee_trend=fee_trend, attendance_trend=attendance_trend,
+    )
